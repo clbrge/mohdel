@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll } from 'vitest'
 import http from 'node:http'
+import net from 'node:net'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -381,5 +382,31 @@ describe('client/call — abort while the response headers are still pending', (
     expect(events[0].result.status).toBe('incomplete')
     expect(events[0].result.warning).toBe('aborted')
     expect(events[0].result.output).toBe(null)
+  })
+})
+
+describe('client/call — a refusal sent before the body is read', () => {
+  test('the gate\'s typed refusal is the error', async () => {
+    const refusalPath = path.join(os.tmpdir(), `mohdel-client-refusal-${process.pid}.sock`)
+    try { fs.unlinkSync(refusalPath) } catch {}
+    const body = JSON.stringify({ message: 'request body exceeds maximum size', severity: 'error', retryable: false, type: 'PROTOCOL_PAYLOAD_TOO_LARGE' })
+    const refusing = net.createServer((socket) => {
+      let seen = 0
+      socket.on('error', () => {})
+      socket.on('data', (chunk) => {
+        seen += chunk.length
+        if (seen < 1024 * 1024 || socket.writableEnded) return
+        socket.end(`HTTP/1.1 413 Payload Too Large\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\n\r\n${body}`, () => socket.destroy())
+      })
+    })
+    await new Promise((resolve) => refusing.listen(refusalPath, resolve))
+
+    try {
+      await expect(collect(call(envelope({ prompt: 'x'.repeat(32 * 1024 * 1024) }), { socketPath: refusalPath })))
+        .rejects.toMatchObject({ type: 'PROTOCOL_PAYLOAD_TOO_LARGE', retryable: false })
+    } finally {
+      await new Promise((resolve) => refusing.close(() => resolve()))
+      try { fs.unlinkSync(refusalPath) } catch {}
+    }
   })
 })

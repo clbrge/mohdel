@@ -207,3 +207,34 @@ pub fn envelope_to_json_test() {
     <> "\"prompt\":\"hi\",\"outputBudget\":20,\"outputType\":\"json\"}",
   )
 }
+
+fn oversized_envelope_json() -> json.Json {
+  envelope.new(
+    model: "local/llama3.1-8b",
+    prompt: string.repeat("x", 32 * 1024 * 1024),
+  )
+  |> envelope.to_json
+}
+
+pub fn a_refusal_sent_before_the_body_is_read_is_the_error_test() {
+  let path =
+    helpers.refusing_gate(
+      "413 Payload Too Large",
+      "{\"message\":\"request body exceeds maximum size\",\"severity\":\"error\","
+        <> "\"retryable\":false,\"type\":\"PROTOCOL_PAYLOAD_TOO_LARGE\"}",
+    )
+  let error =
+    mohdel.collect(mohdel.connect(path), oversized_envelope_json())
+    |> should.be_error
+  error.type_ |> should.equal(Some("PROTOCOL_PAYLOAD_TOO_LARGE"))
+  error.retryable |> should.be_false
+}
+
+pub fn a_200_to_a_request_cut_short_stays_net_error_test() {
+  let path = helpers.refusing_gate("200 OK", "{}")
+  let error =
+    mohdel.collect(mohdel.connect(path), oversized_envelope_json())
+    |> should.be_error
+  error.type_ |> should.equal(Some("NET_ERROR"))
+  error.retryable |> should.be_true
+}

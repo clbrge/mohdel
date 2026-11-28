@@ -269,12 +269,13 @@ pub async fn handle_data(req: Request<Incoming>, state: Arc<GateState>) -> Respo
     }
 }
 
-/// Maximum accepted `POST /v1/call` body size. Generous enough to
-/// fit any realistic prompt including maxed-out Gemini 2M-token
-/// contexts and multi-image inline workloads; tight enough that one
-/// pathological caller can't OOM the gate and take down every tenant
-/// sharing it. Raise this if provider context windows keep growing.
-const MAX_CALL_BODY_BYTES: usize = 16 * 1024 * 1024;
+/// Maximum accepted body size on the call routes. Above every
+/// provider's own request limit, so a request too large for its
+/// provider is refused by that provider; this bounds the gate's memory
+/// against one runaway caller, times `MOHDEL_MAX_CONNECTIONS`. A
+/// session's stdin line (`js/core/framing.js` `MAX_STDIN_LINE_BYTES`)
+/// must hold a body this size.
+const MAX_CALL_BODY_BYTES: usize = 64 * 1024 * 1024;
 
 pub const DEFAULT_MAX_CONNECTIONS: usize = 64;
 
@@ -313,11 +314,10 @@ pub async fn handle_call(req: Request<Incoming>, state: Arc<GateState>) -> Respo
 }
 
 async fn call_response(req: Request<Incoming>, state: Arc<GateState>) -> Response<Body> {
-    // We fully buffer the body before parsing. Moot in practice
-    // because images/videos travel as `fileUri` references (not
-    // inline payloads), so the envelope is small. Pipelining
-    // body-read with policy load would shave a few ms on large
-    // inline payloads but isn't worth the restructuring cost.
+    // We fully buffer the body before parsing. Callers may inline
+    // media, so a body can approach MAX_CALL_BODY_BYTES; pipelining
+    // body-read with policy load would shave a few ms on large inline
+    // payloads but isn't worth the restructuring cost.
     let body = match read_body(req, MAX_CALL_BODY_BYTES).await {
         Ok(b) => b,
         Err(refused) => return refused,
@@ -412,10 +412,22 @@ async fn call_response(req: Request<Incoming>, state: Arc<GateState>) -> Respons
 }
 
 async fn read_body(req: Request<Incoming>, cap: usize) -> Result<Bytes, Response<Body>> {
+    let route = req.uri().path().to_string();
+    let declared = req
+        .headers()
+        .get(hyper::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("none")
+        .to_string();
     match Limited::new(req.into_body(), cap).collect().await {
         Ok(b) => Ok(b.to_bytes()),
         Err(e) => {
             let too_large = e.downcast_ref::<LengthLimitError>().is_some();
+            if too_large {
+                eprintln!("warning: {route} refused: body over {cap} bytes (content-length {declared})");
+            } else {
+                eprintln!("warning: {route} refused: body unreadable: {e}");
+            }
             Err(typed_error_response(
                 if too_large { StatusCode::PAYLOAD_TOO_LARGE } else { StatusCode::BAD_REQUEST },
                 Severity::Error,

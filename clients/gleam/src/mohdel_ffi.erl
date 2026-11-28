@@ -1,30 +1,44 @@
 -module(mohdel_ffi).
--export([connect/1, send/2, recv/1, close/1, call_id/0]).
+-export([connect/1, send/2, refusal/1, recv/1, close/1, call_id/0]).
 
 reason(Reason) -> list_to_binary(io_lib:format("~p", [Reason])).
 
+%% `socket`, not `gen_tcp`: after a failed send gen_tcp reports the socket
+%% closed and drops what the peer sent before closing.
 connect(Path) ->
-    case gen_tcp:connect({local, Path}, 0, [binary, {active, false}, {packet, raw}]) of
-        {ok, Sock} -> {ok, Sock};
+    case socket:open(local, stream, default) of
+        {ok, Sock} ->
+            case socket:connect(Sock, #{family => local, path => Path}) of
+                ok -> {ok, Sock};
+                {error, Reason} -> socket:close(Sock), {error, reason(Reason)}
+            end;
         {error, Reason} -> {error, reason(Reason)}
     end.
 
 send(Sock, Bin) ->
-    case gen_tcp:send(Sock, Bin) of
+    case socket:send(Sock, Bin) of
         ok -> {ok, nil};
+        {error, {Reason, _Rest}} -> {error, reason(Reason)};
         {error, Reason} -> {error, reason(Reason)}
+    end.
+
+%% {ok, nil} when a non-200 status line waits in the socket, left unread.
+refusal(Sock) ->
+    case socket:recv(Sock, 0, [peek], infinity) of
+        {ok, <<"HTTP/1.", _, " ", Code:3/binary, _/binary>>} when Code =/= <<"200">> -> {ok, nil};
+        _ -> {error, nil}
     end.
 
 %% {ok, {some, Bytes}} | {ok, none} at EOF | {error, Reason}
 recv(Sock) ->
-    case gen_tcp:recv(Sock, 0, infinity) of
+    case socket:recv(Sock, 0, infinity) of
         {ok, Bin} -> {ok, {some, Bin}};
         {error, closed} -> {ok, none};
         {error, Reason} -> {error, reason(Reason)}
     end.
 
 close(Sock) ->
-    gen_tcp:close(Sock),
+    socket:close(Sock),
     nil.
 
 call_id() ->

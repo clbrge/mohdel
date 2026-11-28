@@ -9,16 +9,38 @@ local function fail(err)
     { detail = tostring(err), retryable = true }), 0)
 end
 
+-- A gate refusing a request may answer and close before reading all of
+-- it, so the send fails with the refusal already in the socket. A 200
+-- cannot answer a request the gate never had in full.
+local function refusal(sock)
+  local line = sock:receive('*l')
+  local status = line and tonumber(line:match('^HTTP/%d%.%d (%d%d%d)'))
+  if status and status ~= 200 then return line end
+  return nil
+end
+
 function M.request(socket_path, method, path, body)
   local sock = unix.stream()
   local ok, err = sock:connect(socket_path)
   if not ok then fail(err) end
   local sent, send_err = sock:send(protocol.request(method, path, body))
-  if not sent then fail(send_err) end
+  local status_line
+  if not sent then
+    status_line = refusal(sock)
+    if not status_line then
+      sock:close()
+      fail(send_err)
+    end
+  end
 
   local src = {}
 
   function src:read_line()
+    if status_line then
+      local line = status_line
+      status_line = nil
+      return line
+    end
     local line, rerr = sock:receive('*l')
     if line ~= nil then return line end
     if rerr == 'closed' then return nil end

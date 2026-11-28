@@ -20,6 +20,9 @@ pub fn log_push(ref: Ref, item: BitArray) -> Nil
 @external(erlang, "mohdel_test_ffi", "log_all")
 pub fn log_all(ref: Ref) -> List(BitArray)
 
+@external(erlang, "mohdel_test_ffi", "refusing_gate")
+pub fn refusing_gate(status: String, body: String) -> String
+
 pub fn fixture(name: String) -> BitArray {
   let assert Ok(bits) =
     simplifile.read_bits("../../test/conformance/gate/" <> name)

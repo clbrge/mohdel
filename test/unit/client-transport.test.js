@@ -35,6 +35,27 @@ const drain = async (res) => {
   return out
 }
 
+describe('requestUnix socket reuse', () => {
+  test('a reused socket does not accumulate error listeners across calls', async () => {
+    const socketPath = await listen((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true}')
+    })
+
+    const counts = []
+    const sockets = new Set()
+    for (let i = 0; i < 12; i++) {
+      const res = await requestUnix({ socketPath, path: '/v1/call', method: 'POST', body: { i } })
+      sockets.add(res.socket)
+      counts.push(res.socket.listenerCount('error'))
+      await drain(res)
+    }
+
+    expect(sockets.size).toBe(1)
+    expect(new Set(counts).size).toBe(1)
+  })
+})
+
 describe('requestUnix abort wiring', () => {
   test('a reused AbortSignal does not accumulate listeners across calls', async () => {
     const socketPath = await listen((_req, res) => {

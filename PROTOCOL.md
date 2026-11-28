@@ -535,9 +535,17 @@ stdin/stdout framing.
   or rate check: it reaches no provider.
 - **Rejections before dispatch:** a non-200 status with a `TypedError`
   (§4.4) JSON body — `400` (`PROTOCOL_INVALID_ENVELOPE`), `401`,
-  `413`, `503` (`SESSION_POOL_BUSY`), `500`. A body that does not
-  parse as a `TypedError` is reported as `PROTOCOL_HTTP_ERROR`,
-  retryable for 5xx.
+  `413` (`PROTOCOL_PAYLOAD_TOO_LARGE`, a body over 64 MiB), `503`
+  (`SESSION_POOL_BUSY`), `500`. A body that does not parse as a
+  `TypedError` is reported as `PROTOCOL_HTTP_ERROR`, retryable for 5xx.
+  The body cap is the gate's: the in-process library has none, and a
+  request too large for its provider is refused by the provider.
+- **Refusal before the body is read:** the gate may answer a rejection
+  and close before reading the whole request. A client whose write then
+  fails reads on: a complete non-200 response is the answer. Only when
+  none is there, or the response is a `200` the gate cannot have sent
+  for a request it never had in full, is the outcome the write's own
+  `NET_ERROR`.
 - **Abort:** `POST /v1/abort` with the `callId` and `authId` of an
   in-flight `/v1/call`, and `gate`, the `mohdel-gate` of its
   response. `202` with an empty body: the gate sends the session

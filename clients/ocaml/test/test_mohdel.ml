@@ -418,6 +418,66 @@ let test_envelope_json () =
     "{\"callId\":\"c\",\"authId\":\"local\",\"auth\":{\"key\":\"sk\"},\"model\":\"openai/gpt-5-mini\",\"prompt\":\"hi\",\"outputBudget\":20,\"outputType\":\"json\"}"
     json
 
+(* ---------- refusal before the body is read ---------- *)
+
+let refusing_gate status body =
+  let path = Filename.temp_file "mohdel-ocaml-" ".sock" in
+  Sys.remove path;
+  let listener = Unix.socket Unix.PF_UNIX Unix.SOCK_STREAM 0 in
+  Unix.bind listener (Unix.ADDR_UNIX path);
+  Unix.listen listener 1;
+  match Unix.fork () with
+  | 0 ->
+      let conn, _ = Unix.accept listener in
+      let buf = Bytes.create 65536 in
+      let rec drain seen =
+        if seen < 1024 * 1024 then
+          match Unix.read conn buf 0 65536 with
+          | 0 -> ()
+          | n -> drain (seen + n)
+      in
+      drain 0;
+      let response =
+        Printf.sprintf
+          "HTTP/1.1 %s\r\ncontent-type: application/json\r\ncontent-length: %d\r\n\r\n%s"
+          status (String.length body) body
+      in
+      ignore (Unix.write_substring conn response 0 (String.length response));
+      Unix._exit 0
+  | pid ->
+      Unix.close listener;
+      (path, pid)
+
+let call_oversized path =
+  Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
+  let envelope =
+    Envelope.make ~model:"local/llama3.1-8b"
+      ~prompt:(String.make (32 * 1024 * 1024) 'x')
+    |> Envelope.to_json
+  in
+  match call (connect path) envelope with
+  | Ok _ -> Alcotest.fail "expected an error"
+  | Error e -> e
+
+let test_refusal_before_body_read () =
+  let path, pid =
+    refusing_gate "413 Payload Too Large"
+      {|{"message":"request body exceeds maximum size","severity":"error","retryable":false,"type":"PROTOCOL_PAYLOAD_TOO_LARGE"}|}
+  in
+  let e = call_oversized path in
+  ignore (Unix.waitpid [] pid);
+  Sys.remove path;
+  Alcotest.check err_kind "kind" (Some "PROTOCOL_PAYLOAD_TOO_LARGE") e.kind;
+  Alcotest.(check bool) "retryable" false e.retryable
+
+let test_200_to_a_cut_request () =
+  let path, pid = refusing_gate "200 OK" "{}" in
+  let e = call_oversized path in
+  ignore (Unix.waitpid [] pid);
+  Sys.remove path;
+  Alcotest.check err_kind "kind" (Some "NET_ERROR") e.kind;
+  Alcotest.(check bool) "retryable" true e.retryable
+
 (* ---------- live (gated on MOHDEL_GATE_SOCKET) ---------- *)
 
 let live () =
@@ -534,6 +594,8 @@ let () =
           case "health" test_health;
           case "health without admin socket" test_health_without_admin;
           case "envelope to_json" test_envelope_json;
+          case "refusal before the body is read" test_refusal_before_body_read;
+          case "200 to a request cut short is NET_ERROR" test_200_to_a_cut_request;
         ] );
       ( "live",
         [

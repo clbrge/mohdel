@@ -204,7 +204,7 @@ Env overrides:
   `0` waits forever, which is only safe on a single-tenant gate
 - `MOHDEL_MAX_CONNECTIONS` — concurrently served data-plane connections
   (default 64). At the cap the gate stops accepting and callers queue in
-  the kernel backlog; multiplied by the 16 MiB body cap this is the
+  the kernel backlog; multiplied by the 64 MiB body cap this is the
   gate's worst-case request memory
 - `MOHDEL_LOG_LEVEL` — `trace|debug|info|warn|error|silent` (session stderr)
 - `MOHDEL_VERBOSITY` — 0/1/2 per LOGGING.md
@@ -959,7 +959,7 @@ const result = await callTranscription({
 
 `file://` URIs are read by the gate's session processes, so they must
 share a filesystem with whatever produced the path. `data:` URIs carry
-the bytes inline instead, subject to the gate's 16 MiB body cap —
+the bytes inline instead, subject to the gate's 64 MiB body cap —
 fine for short clips, not for long recordings.
 
 ## Local media
@@ -1000,7 +1000,7 @@ MOHDEL_MEDIA_ROOTS=/srv/media:/var/uploads ./mohdel-thin-gate
 ```
 
 Otherwise gate callers should send `data:` URIs, which carry the bytes
-inline and are bounded by the 16 MiB body cap.
+inline and are bounded by the 64 MiB body cap.
 
 Failures surface as `SESSION_INVALID_IMAGE` / `SESSION_INVALID_VIDEO` /
 `SESSION_INVALID_AUDIO` typed errors rather than provider errors.

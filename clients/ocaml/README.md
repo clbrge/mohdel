@@ -62,6 +62,22 @@ Client-side tags: `NET_ERROR` (socket; retryable), `PROTOCOL_HTTP_ERROR`
 (non-event line, over-long line, malformed result), `CONFIGURATION_MISSING`
 (`health` without `~admin_socket`).
 
+## SIGPIPE
+
+Ignore `SIGPIPE` in any program that uses this client, once, at start:
+
+```ocaml
+let () = Sys.set_signal Sys.sigpipe Sys.Signal_ignore
+```
+
+A gate may refuse a request and close before reading all of it, as it does
+for a body over its 64 MiB cap (PROTOCOL.md §10). Writing the rest to the
+closed socket raises `SIGPIPE`, whose default action ends the process before
+the client can return anything. The stdlib `Unix` has no way to suppress it
+for one write (no `MSG_NOSIGNAL`), and a signal's disposition is the whole
+process's, so the client leaves it to the program. With `SIGPIPE` ignored the
+write fails with `EPIPE` instead, and the call returns the gate's refusal.
+
 ## Tests
 
 ```sh

@@ -14,7 +14,7 @@
 
 import { once } from 'node:events'
 
-import { MAX_LINE_BYTES, exceedsLineBytes } from '#core/framing.js'
+import { MAX_STDIN_LINE_BYTES, exceedsLineBytes } from '#core/framing.js'
 import { run } from './run.js'
 import { runImage } from './run_image.js'
 import { runTranscription } from './run_transcription.js'
@@ -173,9 +173,9 @@ export async function drive (stdin, stdout) {
     // The gate caps what it reads *from* a session; nothing capped what
     // a session accepts, so a supervisor streaming a newline-less line
     // grew this buffer without bound.
-    if (!framingError && exceedsLineBytes(stdinBuf)) {
+    if (!framingError && exceedsLineBytes(stdinBuf, MAX_STDIN_LINE_BYTES)) {
       stdinBuf = ''
-      stdinMalformed(`stdin line exceeds ${MAX_LINE_BYTES} bytes without newline`)
+      stdinMalformed(`stdin line exceeds ${MAX_STDIN_LINE_BYTES} bytes without newline`)
     }
   })
   stdin.on('end', () => {

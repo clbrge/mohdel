@@ -65,6 +65,24 @@ Client-side tags: `NET_ERROR` (socket), `PROTOCOL_HTTP_ERROR` (non-JSON
 non-200, retryable for 5xx), `PROTOCOL_INVALID_EVENT` (non-event line,
 over-long line, malformed result).
 
+## SIGPIPE
+
+With the default `luasocket` transport, load LuaSocket's core once, at start,
+in any program that uses this client:
+
+```lua
+require('socket')
+```
+
+A gate may refuse a request and close before reading all of it, as it does
+for a body over its 64 MiB cap (PROTOCOL.md §10). Writing the rest to the
+closed socket raises `SIGPIPE`, whose default action ends the process before
+the client can return anything. LuaSocket's core ignores `SIGPIPE` when it
+loads; the transport needs only `socket.unix`, which does not, and a signal's
+disposition is the whole process's, so the client leaves it to the program.
+With `SIGPIPE` ignored the send fails instead, and the call returns the gate's
+refusal. The `curl` transport needs nothing: curl handles the signal itself.
+
 ## Tests
 
 ```sh

@@ -10,7 +10,15 @@
  * @module core/framing
  */
 
+/** An event line: what a session writes and a gate streams back. */
 export const MAX_LINE_BYTES = 16 * 1024 * 1024
+
+/**
+ * A session's stdin line: one request as the gate forwards it, up to the
+ * gate's body cap (`MAX_CALL_BODY_BYTES`, 64 MiB) plus the fields the
+ * gate fills in.
+ */
+export const MAX_STDIN_LINE_BYTES = 65 * 1024 * 1024
 
 /**
  * Exact byte length is O(n) in the string, so it is only computed in

@@ -32,6 +32,7 @@
 pub mod coalesce;
 pub mod wire;
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -104,8 +105,34 @@ pub struct UnixTransport;
 impl Transport for UnixTransport {
     async fn open(&self, socket: &Path, request: Vec<u8>) -> std::io::Result<Reader> {
         let mut stream = UnixStream::connect(socket).await?;
-        stream.write_all(&request).await?;
-        Ok(Box::new(stream))
+        match stream.write_all(&request).await {
+            Ok(()) => Ok(Box::new(stream)),
+            Err(e) if matches!(e.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) => {
+                refusal(stream, e).await
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// A gate refusing a request may answer and close before reading all of
+/// it, so the write fails with the refusal already in the socket. A `200`
+/// cannot answer a request the gate never had in full.
+async fn refusal(mut stream: UnixStream, write_error: std::io::Error) -> std::io::Result<Reader> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match wire::parse_head(&buf) {
+            Ok(Some((head, _))) if head.status != 200 => {
+                return Ok(Box::new(std::io::Cursor::new(buf).chain(stream)));
+            }
+            Ok(Some(_)) | Err(_) => return Err(write_error),
+            Ok(None) => {}
+        }
+        match stream.read(&mut chunk).await {
+            Ok(0) | Err(_) => return Err(write_error),
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
     }
 }
 

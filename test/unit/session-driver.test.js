@@ -79,9 +79,9 @@ describe('session/driver', () => {
     const { stream: stdout, output } = capturingStdout()
     const driving = drive(stdin, stdout)
 
-    // 20 MiB with no newline, past the 16 MiB line cap.
+    // 68 MiB with no newline, past the 65 MiB stdin line cap.
     const chunk = 'x'.repeat(4 * 1024 * 1024)
-    for (let i = 0; i < 5; i++) stdin.write(chunk)
+    for (let i = 0; i < 17; i++) stdin.write(chunk)
 
     await expect(driving).rejects.toThrow('SESSION_STDIN_MALFORMED')
     const events = parseNDJSON(output())

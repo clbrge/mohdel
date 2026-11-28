@@ -21,6 +21,15 @@ import http from 'node:http'
  */
 
 /**
+ * A gate refusing a request may answer and close before reading all of
+ * it. The write then fails after the response has arrived, when http has
+ * stopped listening on the socket: the response is the answer, and an
+ * unheard socket error would end the process. Once per socket, since the
+ * agent reuses sockets across requests.
+ */
+const ignoreLateError = () => {}
+
+/**
  * @param {RequestOptions} options
  * @returns {Promise<http.IncomingMessage>}
  */
@@ -36,6 +45,9 @@ export function requestUnix ({ socketPath, path, method, body, signal, headers }
       resolve(res)
     })
     req.on('error', reject)
+    req.on('socket', (socket) => {
+      if (!socket.listeners('error').includes(ignoreLateError)) socket.on('error', ignoreLateError)
+    })
 
     if (signal) {
       if (signal.aborted) {

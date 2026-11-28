@@ -187,9 +187,9 @@ async fn oversized_body_returns_413_with_payload_too_large() {
 
     wait_for_socket(&path).await;
 
-    // 17 MiB of padding past the 16 MiB cap. The envelope shape is
+    // 65 MiB of padding past the 64 MiB cap. The envelope shape is
     // irrelevant — Limited trips before serde even looks at it.
-    let oversized = vec![b'a'; 17 * 1024 * 1024];
+    let oversized = vec![b'a'; 65 * 1024 * 1024];
     let res = send_request(&path, "POST", "/v1/call", Bytes::from(oversized)).await;
     let (status, err) = read_typed_error(res).await;
 
@@ -212,7 +212,7 @@ async fn body_just_under_cap_still_parses_normally() {
     wait_for_socket(&path).await;
 
     // Valid envelope padded to ~1 MiB with a long prompt. Well under
-    // the 16 MiB cap; gate must accept and route normally (synthetic
+    // the 64 MiB cap; gate must accept and route normally (synthetic
     // fallback → 200 + Event stream).
     let pad = "x".repeat(1024 * 1024);
     let env = json!({

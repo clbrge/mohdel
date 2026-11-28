@@ -4,6 +4,36 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.0] — Fixed: a gate refusal sent before the request was fully written reaches the caller as the refusal
+
+### Changed
+
+- The gate's body cap on the call routes is 64 MiB, up from 16 MiB, above every provider's own
+  request limit: a request too large for its provider is now refused by the provider, in its own
+  words, rather than by the gate. Anthropic's limit is 32 MB. The cap still bounds the gate's
+  memory, times `MOHDEL_MAX_CONNECTIONS`. It is the gate's alone; the in-process library has none.
+- A session's stdin line is capped at 65 MiB (`MAX_STDIN_LINE_BYTES`), separate from the 16 MiB
+  event-line cap, so a body the gate accepts fits the line it forwards.
+
+### Fixed
+
+- A gate refusal sent before the request was fully written reached callers as a retryable
+  `NET_ERROR`. Past the body cap the gate answers `413 PROTOCOL_PAYLOAD_TOO_LARGE` and closes; the
+  client's write failed with a broken pipe and the refusal was never read, so callers retried a
+  request that could not succeed. The Rust, OCaml, Lua (luasocket) and Gleam clients now read the
+  refusal and return it. Only a failed write with no refusal behind it stays `NET_ERROR`, as does a
+  `200`, which the gate cannot send for a request it never had in full. The Gleam client moves from
+  `gen_tcp` to `socket`, since `gen_tcp` drops what the peer sent once a send fails. Lua's curl
+  transport already returned the refusal.
+- The same refusal ended a Node caller's process: the JS client returned the `413`, then the failed
+  write raised an `EPIPE` on a socket nothing listened to any more. The socket error is now heard.
+- The gate logs a refused body on stderr, with the route, the cap and the declared
+  `content-length`. It logged nothing, and a refusal left no trace on the gate side.
+- The OCaml and Lua READMEs say a program using the client must ignore `SIGPIPE` (Lua: load
+  LuaSocket's core, which does). Without that, the same refusal ends the process; neither stdlib
+  `Unix` nor `socket.unix` can suppress the signal for one write, and the disposition is the
+  program's to set.
+
 ## [4.12.0] — Fixed: an Anthropic reply that contradicts itself or carries a broken tool call is classified
 
 ### Added

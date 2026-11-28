@@ -23,6 +23,12 @@ const FAMILIES = [
       { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'lookup', input: {} } },
       { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"word":' } }
     ],
+    call: () => [
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'lookup', input: {} } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"word":"x"}' } },
+      { type: 'content_block_stop', index: 1 }
+    ],
+    callOnNormalEnd: { status: 'incomplete', warning: 'inconsistentReply' },
     end: reason => [{ type: 'message_delta', delta: { stop_reason: reason, stop_details: null }, usage: { output_tokens: 3 } }]
   },
   {
@@ -36,6 +42,11 @@ const FAMILIES = [
       { type: 'response.output_item.added', item: { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup' } },
       { type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '{"word":' }
     ],
+    call: () => [
+      { type: 'response.output_item.added', item: { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup' } },
+      { type: 'response.function_call_arguments.delta', item_id: 'fc_1', delta: '{"word":"x"}' }
+    ],
+    callOnNormalEnd: { status: 'tool_use' },
     end: reason => reason === null
       ? [{ type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 3 } } }]
       : [{ type: 'response.incomplete', response: { incomplete_details: { reason }, usage: { input_tokens: 5, output_tokens: 3 } } }]
@@ -48,6 +59,8 @@ const FAMILIES = [
     run: (envelope, events, signal) => groq(envelope, { client: { chat: { completions: { create: async () => iterable(events) } } }, signal }),
     text: t => ({ choices: [{ delta: { content: t } }] }),
     tool: () => [{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: 'lookup', arguments: '{"word":' } }] } }] }],
+    call: () => [{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: 'lookup', arguments: '{"word":"x"}' } }] } }] }],
+    callOnNormalEnd: { status: 'tool_use' },
     end: reason => [
       { choices: [{ delta: {}, finish_reason: reason }] },
       { choices: [], usage: { prompt_tokens: 5, completion_tokens: 3 } }
@@ -61,6 +74,8 @@ const FAMILIES = [
     run: (envelope, events, signal) => gemini(envelope, { client: { models: { generateContentStream: async () => iterable(events) } }, signal }),
     text: t => ({ candidates: [{ content: { parts: [{ text: t }] } }] }),
     tool: () => [{ candidates: [{ content: { parts: [{ functionCall: { name: 'lookup', args: { word: 'x' } } }] } }] }],
+    call: () => [{ candidates: [{ content: { parts: [{ functionCall: { name: 'lookup', args: { word: 'x' } } }] } }] }],
+    callOnNormalEnd: { status: 'tool_use' },
     end: reason => [{ candidates: [{ content: { parts: [] }, finishReason: reason }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3 } }]
   }
 ]
@@ -129,6 +144,13 @@ describe.each(FAMILIES)('every adapter cuts a reply the same way: $name', (famil
   test('a stream that ends without the provider\'s finish is an error, never a result', async () => {
     const last = await resultOf(family, [family.text('Hi')])
     expect(last.type).toBe('error')
+  })
+
+  test('a tool call on a normal end is tool_use, unless the API has its own finish for tool calls', async () => {
+    const done = await resultOf(family, [...family.call(), ...family.end(family.reasons.normal)])
+    expect(done.result.status).toBe(family.callOnNormalEnd.status)
+    expect(done.result.warning).toBe(family.callOnNormalEnd.warning)
+    expect(done.result.toolCalls).toHaveLength(1)
   })
 
   test('tool calls cut by the output limit are incomplete, never tool_use', async () => {

@@ -23,6 +23,7 @@ import {
   STATUS_TOOL_USE,
   WARNING_CONTENT_BLOCKED,
   WARNING_CONTEXT_OVERFLOW,
+  WARNING_INCONSISTENT_REPLY,
   WARNING_INSUFFICIENT_OUTPUT_BUDGET,
   WARNING_UNMAPPED_REASON
 } from '#core/status.js'
@@ -144,6 +145,10 @@ export async function * anthropic (envelope, deps = {}) {
   /** @type {string | undefined} */
   let warningDetail
   let stopped = false
+  /** @type {string | undefined} */
+  let stopReason
+  /** @type {string[]} */
+  const blockTypes = []
 
   // Tool-use accumulation state
   /** @type {Map<number, {id: string, name: string, inputJson: string}>} */
@@ -177,6 +182,7 @@ export async function * anthropic (envelope, deps = {}) {
           break
 
         case 'content_block_start':
+          blockTypes.push(event.content_block?.type)
           if (REPLAYED_BLOCKS.has(event.content_block?.type)) blocks[event.index] = { ...event.content_block }
           else replayable = false
           if (event.content_block?.type === 'tool_use') {
@@ -220,7 +226,10 @@ export async function * anthropic (envelope, deps = {}) {
           if (typeof event.usage?.output_tokens_details?.thinking_tokens === 'number') {
             reportedThinkingTokens = event.usage.output_tokens_details.thinking_tokens
           }
-          if (event.delta?.stop_reason) stopped = true
+          if (event.delta?.stop_reason) {
+            stopped = true
+            stopReason = event.delta.stop_reason
+          }
           if (event.delta?.stop_reason === 'tool_use') {
             status = STATUS_TOOL_USE
           } else if (event.delta?.stop_reason && event.delta.stop_reason !== 'end_turn') {
@@ -255,6 +264,14 @@ export async function * anthropic (envelope, deps = {}) {
   if (!stopped) {
     yield { type: 'error', error: classifyProviderError(new Error('anthropic stream ended before completion'), envelope.auth?.key, { provider: 'anthropic' }) }
     return
+  }
+
+  log?.debug({ stopReason, blocks: blockTypes }, '[mohdel:anthropic] finish')
+
+  if (status === STATUS_COMPLETED && toolBlocks.size > 0) {
+    status = STATUS_INCOMPLETE
+    warning = WARNING_INCONSISTENT_REPLY
+    warningDetail = stopReason
   }
 
   const end = String(process.hrtime.bigint())

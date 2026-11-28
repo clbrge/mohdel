@@ -5,7 +5,8 @@ import {
   STATUS_INCOMPLETE,
   STATUSES,
   WARNING_INSUFFICIENT_OUTPUT_BUDGET,
-  WARNING_ABORTED
+  WARNING_ABORTED,
+  WARNING_INCONSISTENT_REPLY
 } from '#core/status.js'
 
 describe('core/status', () => {
@@ -19,5 +20,6 @@ describe('core/status', () => {
   test('warning constants', () => {
     expect(WARNING_INSUFFICIENT_OUTPUT_BUDGET).toBe('insufficientOutputBudget')
     expect(WARNING_ABORTED).toBe('aborted')
+    expect(WARNING_INCONSISTENT_REPLY).toBe('inconsistentReply')
   })
 })

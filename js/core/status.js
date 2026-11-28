@@ -28,6 +28,9 @@
  *     call.
  *   - `unmappedReason` — the provider cut the reply for a reason none
  *     of the above names.
+ *   - `inconsistentReply` — the provider's finish contradicts what it
+ *     sent, such as a normal end on a reply carrying tool calls where
+ *     the API has a finish of its own for them.
  *
  * Every adapter follows the same rules:
  *   - An `incomplete` result always carries a `warning`, one of the
@@ -42,13 +45,22 @@
  *     so only the reasons listed as cuts are `incomplete`.
  *   - A stream that ends without the provider's finish is an error,
  *     never a result.
+ *   - A reply that contradicts itself is classified, never repaired:
+ *     an adapter never overrides the provider's finish to make the
+ *     reply consistent.
+ *   - Tool calls on a normal end: where the API has a finish of its
+ *     own for tool calls (Anthropic's `tool_use`), a normal end that
+ *     carries them anyway is `incomplete` with `inconsistentReply`.
+ *     Where it has none (Responses, Gemini), or where providers name
+ *     their ends their own way (Chat Completions), tool calls on a
+ *     normal end are `tool_use`.
  *   - Tool calls on an `incomplete` result are what streamed before
  *     the cut, never a call to run.
  *
  * Additive: future releases may add new warning strings; consumers
  * should treat unknown warnings as pass-through metadata.
  *
- * @typedef {('insufficientOutputBudget'|'aborted'|'contentBlocked'|'contextOverflow'|'malformedResponse'|'unmappedReason'|string)} Warning
+ * @typedef {('insufficientOutputBudget'|'aborted'|'contentBlocked'|'contextOverflow'|'malformedResponse'|'unmappedReason'|'inconsistentReply'|string)} Warning
  */
 
 export const STATUS_COMPLETED = 'completed'
@@ -66,3 +78,4 @@ export const WARNING_CONTENT_BLOCKED = 'contentBlocked'
 export const WARNING_CONTEXT_OVERFLOW = 'contextOverflow'
 export const WARNING_MALFORMED_RESPONSE = 'malformedResponse'
 export const WARNING_UNMAPPED_REASON = 'unmappedReason'
+export const WARNING_INCONSISTENT_REPLY = 'inconsistentReply'

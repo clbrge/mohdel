@@ -146,6 +146,42 @@ describe('session/adapters/anthropic', () => {
     expect(done.result.warningDetail).toBe('refusal')
   })
 
+  test('a normal end on a reply carrying a tool call is incomplete, inconsistentReply, not a call to run', async () => {
+    const { client } = makeClient({
+      events: [
+        { type: 'message_start', message: { usage: { input_tokens: 5 } } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'ask them' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'ask', input: {} } },
+        { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"question":"Which one?"}' } },
+        { type: 'content_block_stop', index: 1 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_details: null }, usage: { output_tokens: 40 } }
+      ]
+    })
+    const done = (await collect(anthropic(envelope(), { client }))).at(-1)
+    expect(done.result.status).toBe(STATUS_INCOMPLETE)
+    expect(done.result.warning).toBe('inconsistentReply')
+    expect(done.result.warningDetail).toBe('end_turn')
+    expect(done.result.toolCalls).toHaveLength(1)
+  })
+
+  test('the finish is logged at debug with the raw stop reason and every block type', async () => {
+    const lines = []
+    const log = { debug: (fields, msg) => lines.push({ fields, msg }), warn: () => {} }
+    const { client } = makeClient({
+      events: [
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
+        { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'ask', input: {} } },
+        { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{}' } },
+        { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 3 } }
+      ]
+    })
+    await collect(anthropic(envelope(), { client, log }))
+    expect(lines).toEqual([{ fields: { stopReason: 'tool_use', blocks: ['text', 'tool_use'] }, msg: '[mohdel:anthropic] finish' }])
+  })
+
   test('model_context_window_exceeded is incomplete with contextOverflow', async () => {
     const { client } = makeClient({
       events: [{ type: 'message_delta', delta: { stop_reason: 'model_context_window_exceeded', stop_details: null } }]

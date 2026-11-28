@@ -4,6 +4,28 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Warning `inconsistentReply`: the provider's finish contradicts what it sent. `warningDetail`
+  carries the finish as it came.
+- The Anthropic adapter logs each finish at debug, with the raw stop reason and the type of every
+  content block (`[mohdel:anthropic] finish`).
+- `js/core/status.js` states how tool calls on a normal end are reported, and that a reply which
+  contradicts itself is classified, never repaired. The incomplete-parity test runs a tool call on
+  a normal end through every API family.
+
+### Fixed
+
+- Anthropic: a reply that carries a tool call but ends with `end_turn` was `completed` with
+  `toolCalls`, a result the status contract does not allow; spore ended such a turn with
+  `MODEL_REPLY_INCONSISTENT`. It is now `incomplete` with `inconsistentReply` and `warningDetail`
+  `end_turn`; its tool calls are what streamed, never a call to run. Whether to send the round
+  again is the caller's decision. Responses, Gemini and Chat Completions keep reporting tool calls
+  on a normal end as `tool_use`: those APIs have no finish of their own for tool calls, or their
+  providers name their ends differently.
+
 ## [4.11.0] — Added: the credential step as library functions, and one rule for a cut reply
 
 ### Added

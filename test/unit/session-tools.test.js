@@ -41,7 +41,7 @@ function mockAnthropic (events, opts = {}) {
   return {
     client: {
       messages: {
-        stream (req) {
+        create (req) {
           captured.request = req
           if (opts.throws) throw opts.throws
           return {

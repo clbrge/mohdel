@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [4.12.0] — Fixed: an Anthropic reply that contradicts itself or carries a broken tool call is classified
 
 ### Added
 
@@ -16,6 +16,16 @@ All notable changes to this project are documented here. Format follows
   contradicts itself is classified, never repaired. The incomplete-parity test runs a tool call on
   a normal end through every API family.
 
+### Changed
+
+- Dependency minimums raised to the versions tested: `@anthropic-ai/sdk` ^1.14.0,
+  `@google/genai` ^3.6.1, `openai` ^7.65.0, OpenTelemetry ^0.301.2, `jose` ^6.2.18, `undici`
+  ^7.30.2. undici 8 is not taken.
+- Anthropic: the adapter reads the raw event stream (`messages.create` with `stream: true`) instead
+  of the SDK's `messages.stream` helper. Since `@anthropic-ai/sdk` 1.9 that helper parses tool
+  input itself and throws on input that is not JSON, which reached the caller as a retryable
+  `NET_ERROR`. The adapter now classifies it.
+
 ### Fixed
 
 - Anthropic: a reply that carries a tool call but ends with `end_turn` was `completed` with
@@ -25,6 +35,9 @@ All notable changes to this project are documented here. Format follows
   again is the caller's decision. Responses, Gemini and Chat Completions keep reporting tool calls
   on a normal end as `tool_use`: those APIs have no finish of their own for tool calls, or their
   providers name their ends differently.
+- Anthropic: a tool call whose input is not a JSON object was `tool_use` with the raw text as its
+  arguments. It is now `incomplete` with `malformedResponse`, the provider's stop reason in
+  `warningDetail`. A reply cut by the output limit mid-input keeps `insufficientOutputBudget`.
 
 ## [4.11.0] — Added: the credential step as library functions, and one rule for a cut reply
 

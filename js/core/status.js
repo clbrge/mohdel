@@ -23,9 +23,9 @@
  *   - `contentBlocked` — the provider's safety or policy filter
  *     stopped the reply.
  *   - `contextOverflow` — the reply ran into the context window.
- *   - `malformedResponse` — the provider ended the reply because the
- *     model produced output it could not parse, such as a broken tool
- *     call.
+ *   - `malformedResponse` — the reply carries model output that cannot
+ *     be parsed, such as a tool call whose input is not a JSON object,
+ *     whether the provider says so or the adapter finds it.
  *   - `unmappedReason` — the provider cut the reply for a reason none
  *     of the above names.
  *   - `inconsistentReply` — the provider's finish contradicts what it

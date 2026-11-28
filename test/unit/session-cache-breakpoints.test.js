@@ -29,7 +29,7 @@ function makeAnthropicClient () {
   const captured = {}
   const client = {
     messages: {
-      stream (request) {
+      create (request) {
         captured.request = request
         return {
           async * [Symbol.asyncIterator] () {

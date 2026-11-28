@@ -58,7 +58,7 @@ const anthropicClient = () => {
     captured,
     client: {
       messages: {
-        stream (request) {
+        create (request) {
           captured.request = request
           return {
             async * [Symbol.asyncIterator] () {

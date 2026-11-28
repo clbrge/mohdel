@@ -108,7 +108,7 @@ function mockAnthropic (events) {
   return {
     client: {
       messages: {
-        stream (req) {
+        create (req) {
           captured.request = req
           return {
             async * [Symbol.asyncIterator] () { for (const e of events) yield e }

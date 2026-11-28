@@ -26,7 +26,7 @@ describe('reasoning parts on the bespoke adapters', () => {
     const captured = {}
     const client = {
       messages: {
-        stream (req) {
+        create (req) {
           captured.request = req
           return { async * [Symbol.asyncIterator] () { yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } } } }
         }

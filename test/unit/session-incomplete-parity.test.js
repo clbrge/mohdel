@@ -17,7 +17,7 @@ const FAMILIES = [
     model: 'anthropic/claude-sonnet-4-5',
     shared: false,
     reasons: { normal: 'end_turn', budget: 'max_tokens', blocked: 'refusal', unknown: 'a_future_reason' },
-    run: (envelope, events, signal) => anthropic(envelope, { client: { messages: { stream: () => iterable(events) } }, signal }),
+    run: (envelope, events, signal) => anthropic(envelope, { client: { messages: { create: () => iterable(events) } }, signal }),
     text: t => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } }),
     tool: () => [
       { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'lookup', input: {} } },

@@ -30,7 +30,7 @@ function makeClient ({ events = [], throws = null } = {}) {
   const captured = {}
   const client = {
     messages: {
-      stream (request) {
+      create (request) {
         captured.request = request
         if (throws) throw throws
         return {
@@ -235,6 +235,46 @@ describe('session/adapters/anthropic', () => {
     })
     await collect(anthropic(envelope({ outputBudget: 512 }), { client }))
     expect(captured.request.max_tokens).toBe(512)
+  })
+
+  test('the request asks for the raw event stream', async () => {
+    const { client, captured } = makeClient({
+      events: [{ type: 'message_delta', delta: { stop_reason: 'end_turn' } }]
+    })
+    await collect(anthropic(envelope(), { client }))
+    expect(captured.request.stream).toBe(true)
+  })
+
+  test.each([
+    ['not JSON', 'oops not json'],
+    ['JSON but not an object', '["a"]']
+  ])('tool input that is %s is incomplete, malformedResponse, never a call to run', async (_, input) => {
+    const { client } = makeClient({
+      events: [
+        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'ask', input: {} } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: input } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 7 } }
+      ]
+    })
+    const done = (await collect(anthropic(envelope(), { client }))).at(-1)
+    expect(done.type).toBe('done')
+    expect(done.result.status).toBe(STATUS_INCOMPLETE)
+    expect(done.result.warning).toBe('malformedResponse')
+    expect(done.result.warningDetail).toBe('tool_use')
+  })
+
+  test('a tool call with no input deltas is a call with no arguments', async () => {
+    const { client } = makeClient({
+      events: [
+        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'ask', input: {} } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 3 } }
+      ]
+    })
+    const done = (await collect(anthropic(envelope(), { client }))).at(-1)
+    expect(done.result.status).toBe('tool_use')
+    expect(done.result.toolCalls).toHaveLength(1)
   })
 
   test('SDK throwing 401 yields error event', async () => {

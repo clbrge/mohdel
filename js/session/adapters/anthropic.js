@@ -25,6 +25,7 @@ import {
   WARNING_CONTEXT_OVERFLOW,
   WARNING_INCONSISTENT_REPLY,
   WARNING_INSUFFICIENT_OUTPUT_BUDGET,
+  WARNING_MALFORMED_RESPONSE,
   WARNING_UNMAPPED_REASON
 } from '#core/status.js'
 
@@ -155,7 +156,7 @@ export async function * anthropic (envelope, deps = {}) {
   const toolBlocks = new Map()
 
   try {
-    const stream = await client.messages.stream(request, { signal })
+    const stream = await client.messages.create({ ...request, stream: true }, { signal })
 
     for await (const event of stream) {
       if (signal?.aborted) {
@@ -268,7 +269,11 @@ export async function * anthropic (envelope, deps = {}) {
 
   log?.debug({ stopReason, blocks: blockTypes }, '[mohdel:anthropic] finish')
 
-  if (status === STATUS_COMPLETED && toolBlocks.size > 0) {
+  if (status !== STATUS_INCOMPLETE && [...toolBlocks.values()].some(b => !isToolInput(b.inputJson))) {
+    status = STATUS_INCOMPLETE
+    warning = WARNING_MALFORMED_RESPONSE
+    warningDetail = stopReason
+  } else if (status === STATUS_COMPLETED && toolBlocks.size > 0) {
     status = STATUS_INCOMPLETE
     warning = WARNING_INCONSISTENT_REPLY
     warningDetail = stopReason
@@ -371,6 +376,17 @@ function finalizeToolCalls (toolBlocks) {
 }
 
 /** @param {string} s */
+/** @param {string} s */
+function isToolInput (s) {
+  if (!s) return true
+  try {
+    const value = JSON.parse(s)
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+  } catch {
+    return false
+  }
+}
+
 function safeParseJson (s) {
   if (!s) return {}
   try { return JSON.parse(s) } catch { return s }

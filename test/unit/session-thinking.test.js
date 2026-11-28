@@ -30,7 +30,7 @@ function mockAnthropic (events) {
   return {
     client: {
       messages: {
-        stream (req) {
+        create (req) {
           captured.request = req
           return {
             async * [Symbol.asyncIterator] () { for (const e of events) yield e }
@@ -411,11 +411,11 @@ describe('anthropic: summarized thinking, and its thinking sent back', () => {
   function clients (events) {
     /** @type {any} */
     const captured = {}
-    const stream = (req) => {
+    const create = (req) => {
       captured.request = req
       return { async * [Symbol.asyncIterator] () { for (const e of events) yield e } }
     }
-    return { client: { messages: { stream } }, captured }
+    return { client: { messages: { create } }, captured }
   }
 
   const block = (index, content, ...deltas) => [

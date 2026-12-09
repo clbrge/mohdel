@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.1] — Chore: bump dependencies
+
+### Changed
+
+- `@anthropic-ai/sdk` `^1.14.0` → `^1.18.0`
+- `@cerebras/cerebras_cloud_sdk` `^1.91.0` → `^1.92.0`
+- `@google/genai` `^3.6.1` → `^3.8.0`
+- `jose` `^6.2.18` → `^6.3.1`
+- `openai` `^7.65.0` → `^7.71.0`
+- `undici` `^7.30.2` → `^7.30.5`; undici 8 is not taken.
+- `@opentelemetry/exporter-trace-otlp-grpc`, `@opentelemetry/sdk-node` `^0.301.2` → `^0.302.0`
+  (optional)
+- `lint-staged` `^17.6.3` → `^17.7.0` (dev)
+- `release-it` `^21.0.3` → `^21.2.0` (dev)
+- vitest 5 is not taken.
+
 ## [4.13.0] — Fixed: a gate refusal sent before the request was fully written reaches the caller as the refusal
 
 ### Changed

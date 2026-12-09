@@ -165,30 +165,30 @@
     }
   },
   "optionalDependencies": {
-    "@opentelemetry/exporter-trace-otlp-grpc": "^0.301.2",
-    "@opentelemetry/sdk-node": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.302.0",
+    "@opentelemetry/sdk-node": "^0.302.0",
     "chalk": "^6.0.1",
     "mohdel-thin-gate-linux-x64-gnu": "4.13.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
-    "@cerebras/cerebras_cloud_sdk": "^1.91.0",
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@cerebras/cerebras_cloud_sdk": "^1.92.0",
     "@clack/prompts": "^1.9.0",
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.8.0",
     "@opentelemetry/api": "^1.10.0",
     "env-paths": "^4.0.0",
     "groq-sdk": "^1.6.0",
-    "jose": "^6.2.18",
-    "openai": "^7.65.0",
-    "undici": "^7.30.2"
+    "jose": "^6.3.1",
+    "openai": "^7.71.0",
+    "undici": "^7.30.5"
   },
   "lint-staged": {
     "*.{js,cjs}": "standard"
   },
   "devDependencies": {
     "gpt-tokenizer": "^4.1.2",
-    "lint-staged": "^17.6.3",
-    "release-it": "^21.0.3",
+    "lint-staged": "^17.7.0",
+    "release-it": "^21.2.0",
     "standard": "^17.1.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"

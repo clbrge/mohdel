@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.2] — Chore: bump dependencies (4.13.1 was not published)
+
+4.13.1 was tagged but never reached npm: its lockfile had lost the gate binary's entry, so the
+publish job's `npm ci` refused it. This release carries its dependency bumps, listed under 4.13.1.
+
 ## [4.13.1] — Chore: bump dependencies
 
 ### Changed

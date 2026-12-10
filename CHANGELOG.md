@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.4] — Fix: Anthropic calls that replay thinking after the history changed
+
+### Fixed
+
+- Anthropic: a call that replays thinking blocks now sets
+  `thinking.block_binding.prefix_mismatch_behavior: "drop_block"` with the
+  `thinking-binding-controls-2026-08-01` beta. Models that bind a thinking block to the messages
+  before it (Fable 5.2) refused with a 400 once the caller had compacted those messages away, and
+  every later call in that conversation failed the same way. The API now drops such blocks, and
+  mohdel logs each one it reports in `input_transformations` (path and reason). Calls that replay
+  no thinking, or run with thinking off, are sent as before.
+
 ## [4.13.3] — Chore: bump dependencies (4.13.1 and 4.13.2 were not published)
 
 4.13.1 and 4.13.2 were tagged but never reached npm: their lockfiles lacked the gate binary's

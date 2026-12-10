@@ -75,6 +75,8 @@ const ANTHROPIC_THINKING_CHARS_PER_TOKEN = 4
 
 const REPLAYED_BLOCKS = new Set(['text', 'thinking', 'redacted_thinking', 'tool_use'])
 
+const THINKING_BINDING_BETA = 'thinking-binding-controls-2026-08-01'
+
 const STOP_WARNINGS = {
   max_tokens: WARNING_INSUFFICIENT_OUTPUT_BUDGET,
   refusal: WARNING_CONTENT_BLOCKED,
@@ -150,13 +152,18 @@ export async function * anthropic (envelope, deps = {}) {
   let stopReason
   /** @type {string[]} */
   const blockTypes = []
+  /** @type {any[]} */
+  let inputTransformations = []
 
   // Tool-use accumulation state
   /** @type {Map<number, {id: string, name: string, inputJson: string}>} */
   const toolBlocks = new Map()
 
   try {
-    const stream = await client.messages.create({ ...request, stream: true }, { signal })
+    const options = request.thinking?.block_binding
+      ? { signal, headers: { 'anthropic-beta': THINKING_BINDING_BETA } }
+      : { signal }
+    const stream = await client.messages.create({ ...request, stream: true }, options)
 
     for await (const event of stream) {
       if (signal?.aborted) {
@@ -165,6 +172,7 @@ export async function * anthropic (envelope, deps = {}) {
       }
       switch (event.type) {
         case 'message_start':
+          if (event.message?.input_transformations) inputTransformations = event.message.input_transformations
           if (event.message?.usage?.input_tokens) {
             inputTokens = event.message.usage.input_tokens
           }
@@ -224,6 +232,7 @@ export async function * anthropic (envelope, deps = {}) {
           break
 
         case 'message_delta':
+          if (event.input_transformations) inputTransformations = event.input_transformations
           if (typeof event.usage?.output_tokens_details?.thinking_tokens === 'number') {
             reportedThinkingTokens = event.usage.output_tokens_details.thinking_tokens
           }
@@ -268,6 +277,10 @@ export async function * anthropic (envelope, deps = {}) {
   }
 
   log?.debug({ stopReason, blocks: blockTypes }, '[mohdel:anthropic] finish')
+  const dropped = inputTransformations.filter(t => t.type === 'thinking_dropped')
+  if (dropped.length) {
+    log?.info({ dropped: dropped.map(t => ({ path: t.path, reason: t.reason })) }, '[mohdel:anthropic] thinking blocks dropped by the API')
+  }
 
   if (status !== STATUS_INCOMPLETE && [...toolBlocks.values()].some(b => !isToolInput(b.inputJson))) {
     status = STATUS_INCOMPLETE
@@ -442,6 +455,9 @@ function buildRequest (envelope, conversation, system, conversationCacheTtl = nu
       // Thinking tokens share the output budget — give them the full
       // model limit instead of just the requested outputBudget.
       if (outputTokenLimit) request.max_tokens = outputTokenLimit
+      if (replaysThinking(conversation)) {
+        request.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }
+      }
     }
   }
 
@@ -450,6 +466,12 @@ function buildRequest (envelope, conversation, system, conversationCacheTtl = nu
   request.max_tokens = capOutput(request.max_tokens, outputTokenLimit)
 
   return request
+}
+
+/** @param {Array<{role: string, content: any}>} conversation */
+function replaysThinking (conversation) {
+  return conversation.some(m => m.role === 'assistant' && Array.isArray(m.content) &&
+    m.content.some(b => b.type === 'thinking' || b.type === 'redacted_thinking'))
 }
 
 /** Anthropic caps `cache_control` breakpoints at 4 per request. */

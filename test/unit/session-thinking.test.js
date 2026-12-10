@@ -3,6 +3,7 @@ import { anthropic } from '../../js/session/adapters/anthropic.js'
 import { openai } from '../../js/session/adapters/openai.js'
 import { gemini } from '../../js/session/adapters/gemini.js'
 import { setCatalog } from '../../js/session/adapters/_catalog.js'
+import { STATUS_COMPLETED } from '#core'
 
 /** @returns {import('#core/envelope.js').CallEnvelope} */
 function envelope (provider, bare, overrides = {}) {
@@ -411,8 +412,9 @@ describe('anthropic: summarized thinking, and its thinking sent back', () => {
   function clients (events) {
     /** @type {any} */
     const captured = {}
-    const create = (req) => {
+    const create = (req, options) => {
       captured.request = req
+      captured.options = options
       return { async * [Symbol.asyncIterator] () { for (const e of events) yield e } }
     }
     return { client: { messages: { create } }, captured }
@@ -492,6 +494,54 @@ describe('anthropic: summarized thinking, and its thinking sent back', () => {
     expect(other.captured.request.messages[1]).toEqual({
       role: 'assistant',
       content: [{ type: 'tool_use', id: 'toolu_1', name: 'edit_file', input: { path: 'auth.py' } }]
+    })
+  })
+
+  describe('a replayed turn whose earlier messages changed', () => {
+    const turn = [
+      { type: 'thinking', thinking: '', signature: 's0' },
+      { type: 'tool_use', id: 'toolu_1', name: 'look', input: {} }
+    ]
+    const prompt = [
+      { role: 'user', content: 'summary of the work so far' },
+      { role: 'assistant', content: [{ type: 'reasoning', text: '', encrypted: JSON.stringify(turn), model }], toolCalls: [{ id: 'toolu_1', name: 'look', arguments: {} }] },
+      { role: 'tool', toolCallId: 'toolu_1', content: 'seen' }
+    ]
+
+    test('has the API drop its thinking instead of refusing the call', async () => {
+      const { client, captured } = clients([])
+      await collect(anthropic(envelope('anthropic', 'claude-opus-5-5', { prompt }), { client }))
+      expect(captured.request.thinking.block_binding).toEqual({ prefix_mismatch_behavior: 'drop_block' })
+      expect(captured.options.headers).toEqual({ 'anthropic-beta': 'thinking-binding-controls-2026-08-01' })
+    })
+
+    test('a call that replays no thinking, or thinks not at all, is sent as before', async () => {
+      const fresh = clients([])
+      await collect(anthropic(envelope('anthropic', 'claude-opus-5-5'), { client: fresh.client }))
+      expect(fresh.captured.request.thinking.block_binding).toBeUndefined()
+      expect(fresh.captured.options.headers).toBeUndefined()
+      const other = clients([])
+      await collect(anthropic(envelope('anthropic', 'claude-haiku-4-5', { prompt }), { client: other.client }))
+      expect(other.captured.request.thinking.block_binding).toBeUndefined()
+      expect(other.captured.options.headers).toBeUndefined()
+      const off = clients([])
+      await collect(anthropic(envelope('anthropic', 'claude-opus-5-5', { prompt, outputEffort: 'none' }), { client: off.client }))
+      expect(off.captured.request.thinking).toBeUndefined()
+      expect(off.captured.options.headers).toBeUndefined()
+    })
+
+    test('the blocks the API dropped are logged', async () => {
+      const dropped = { type: 'thinking_dropped', path: 'messages.1.content.0', reason: 'prefix_binding_mismatch' }
+      const { client } = clients([
+        { type: 'message_start', message: { usage: { input_tokens: 10 }, input_transformations: [dropped] } },
+        ...block(0, { type: 'text', text: '' }, { type: 'text_delta', text: 'Done.' }),
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }
+      ])
+      const infos = []
+      const log = { debug () {}, warn () {}, info (obj, msg) { infos.push([obj, msg]) } }
+      const done = (await collect(anthropic(envelope('anthropic', 'claude-opus-5-5', { prompt }), { client, log }))).at(-1)
+      expect(done.result.status).toBe(STATUS_COMPLETED)
+      expect(infos).toEqual([[{ dropped: [{ path: 'messages.1.content.0', reason: 'prefix_binding_mismatch' }] }, '[mohdel:anthropic] thinking blocks dropped by the API']])
     })
   })
 

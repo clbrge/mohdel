@@ -52,6 +52,7 @@ describe('reasoning parts on the bespoke adapters', () => {
     const events = await collect(openai(envelope('openai/gpt-5-mini'), { client }))
     expect(events.at(-1).type).toBe('done')
     expect(captured.request.input).toEqual([
+      { role: 'developer', content: 'Be terse.' },
       { role: 'user', content: [{ type: 'input_text', text: 'Think step by step.' }] }
     ])
   })

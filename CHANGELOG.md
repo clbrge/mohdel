@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.5] — Fix: OpenAI calls read the system prompt from the prompt cache
+
+### Fixed
+
+- OpenAI and ChatGPT: the system prompt is sent as a developer message opening `input`, no longer
+  in `instructions`. From GPT-6.2 on, OpenAI places `instructions` after the input, outside every
+  cache breakpoint, and bills them uncached on each call, so a caller with a long system prompt
+  read none of it from the cache. On `openai/gpt-6.3-astra`, repeated calls with a 7,600-token
+  system prompt went from 0% to 99% of input read from the cache; GPT-6.1 Sol, GPT-5.6 Sol and
+  GPT-5.4 mini cache the same either way. Calls on a ChatGPT plan (`chatgpt/`) take the same
+  request and still report nothing written to or read from the cache on these probes: that route
+  caches on OpenAI's terms, not on the request's. xAI and Meta, which share the adapter, keep
+  `instructions`.
+
+### Changed
+
+- `@anthropic-ai/sdk` `^1.18.0` → `^1.23.0`
+- `@google/genai` `^3.8.0` → `^3.12.0`
+- `openai` `^7.71.0` → `^7.79.0`
+- `@opentelemetry/exporter-trace-otlp-grpc` and `@opentelemetry/sdk-node` `^0.302.0` → `^0.303.0`
+- `release-it` `^21.2.0` → `^21.3.0`, `typescript` `^7.0.2` → `^7.1.2`
+- undici 8 and vitest 5 are not taken.
+
 ## [4.13.4] — Fix: Anthropic calls that replay thinking after the history changed
 
 ### Fixed

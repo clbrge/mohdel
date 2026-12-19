@@ -95,26 +95,26 @@ describe('openai — assistant.toolCalls round-trip', () => {
         }
       }
     }
-    await collect(openai(envelope('openai', 'gpt-5-mini', TOOL_HISTORY), { client }))
+    await collect(openai(envelope('openai', 'openai/gpt-5-mini', TOOL_HISTORY), { client }))
 
-    expect(captured.request.instructions).toBe('Summarize tool output.')
+    expect(captured.request.instructions).toBeUndefined()
     const input = captured.request.input
-    // Expected: user, assistant-message, function_call, function_call_output
+    expect(input[0]).toEqual({ role: 'developer', content: 'Summarize tool output.' })
     const types = input.map(i => i.type ?? i.role)
-    expect(types).toEqual(['user', 'message', 'function_call', 'function_call_output'])
+    expect(types).toEqual(['developer', 'user', 'message', 'function_call', 'function_call_output'])
 
-    expect(input[1]).toEqual({
+    expect(input[2]).toEqual({
       type: 'message',
       role: 'assistant',
       content: [{ type: 'output_text', text: 'checking' }]
     })
-    expect(input[2]).toEqual({
+    expect(input[3]).toEqual({
       type: 'function_call',
       name: 'get_hostname',
       call_id: 'c1',
       arguments: JSON.stringify({ verbose: true })
     })
-    expect(input[3]).toEqual({
+    expect(input[4]).toEqual({
       type: 'function_call_output',
       call_id: 'c1',
       output: 'dev-box'
@@ -143,7 +143,7 @@ describe('openai — assistant.toolCalls round-trip', () => {
         }
       }
     }
-    await collect(openai(envelope('openai', 'gpt-5-mini', silentAssistant), { client }))
+    await collect(openai(envelope('openai', 'openai/gpt-5-mini', silentAssistant), { client }))
     // Expect: user + function_call (no message item)
     expect(captured.request.input.map(i => i.type ?? i.role)).toEqual(['user', 'function_call'])
   })

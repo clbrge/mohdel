@@ -101,7 +101,7 @@ describe('session/adapters/openai', () => {
     expect(done.result.warning).toBe('contentBlocked')
   })
 
-  test('string prompt wraps as user input; system messages go to instructions', async () => {
+  test('system messages open the input as a developer message, where the prompt cache reaches them', async () => {
     const { client, captured } = makeClient({
       events: [{ type: 'response.completed', response: { usage: {} } }]
     })
@@ -111,8 +111,8 @@ describe('session/adapters/openai', () => {
         { role: 'user', content: 'hi' }
       ]
     }), { client }))
-    expect(captured.request.instructions).toBe('Be terse.')
-    expect(captured.request.input).toEqual([{ role: 'user', content: 'hi' }])
+    expect(captured.request.instructions).toBeUndefined()
+    expect(captured.request.input).toEqual([{ role: 'developer', content: 'Be terse.' }, { role: 'user', content: 'hi' }])
   })
 
   test('outputBudget maps to max_output_tokens', async () => {

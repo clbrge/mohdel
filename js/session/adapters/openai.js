@@ -83,7 +83,12 @@ export async function * openai (envelope, deps = {}) {
   })
   if (imageInputs.length) injectImageParts(input, imageInputs)
 
-  const request = buildRequest(envelope, input, instructions)
+  // OpenAI places `instructions` after the input on its recent models, outside every cache
+  // breakpoint, and bills them uncached on each call. As a developer message they open the prefix.
+  const leads = instructions && ['openai', 'chatgpt'].includes(providerOf(envelope.model))
+  if (leads) input.unshift({ role: 'developer', content: instructions })
+
+  const request = buildRequest(envelope, input, leads ? '' : instructions)
 
   // Array + join, not `+=`: per-delta cons-strings are the cost on a long stream.
   /** @type {Array<{item: string, text: string}>} */

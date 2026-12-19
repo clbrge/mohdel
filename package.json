@@ -165,21 +165,21 @@
     }
   },
   "optionalDependencies": {
-    "@opentelemetry/exporter-trace-otlp-grpc": "^0.302.0",
-    "@opentelemetry/sdk-node": "^0.302.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.303.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "chalk": "^6.0.1",
     "mohdel-thin-gate-linux-x64-gnu": "4.13.4"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.18.0",
+    "@anthropic-ai/sdk": "^1.23.0",
     "@cerebras/cerebras_cloud_sdk": "^1.92.0",
     "@clack/prompts": "^1.9.0",
-    "@google/genai": "^3.8.0",
+    "@google/genai": "^3.12.0",
     "@opentelemetry/api": "^1.10.0",
     "env-paths": "^4.0.0",
     "groq-sdk": "^1.6.0",
     "jose": "^6.3.1",
-    "openai": "^7.71.0",
+    "openai": "^7.79.0",
     "undici": "^7.30.5"
   },
   "lint-staged": {
@@ -188,9 +188,9 @@
   "devDependencies": {
     "gpt-tokenizer": "^4.1.2",
     "lint-staged": "^17.7.0",
-    "release-it": "^21.2.0",
+    "release-it": "^21.3.0",
     "standard": "^17.1.2",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12"
   },
   "types": "./src/lib/index.d.ts"

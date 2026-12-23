@@ -30,9 +30,11 @@ function unmetered (model) {
  *   - a `number` — flat per-million rate; or
  *   - an object `{">N": number, ..., "default": number}` — tiered.
  *     The active rate is the one under the highest `>N` key that the
- *     call's `inputTokens` exceeds; falls back to `"default"` when
- *     nothing matches. Keys that aren't `">N"` or `"default"` are
- *     ignored. `>` is strict — at exactly N, the default is used.
+ *     prompt exceeds, the prompt being `inputTokens +
+ *     cacheWriteInputTokens + cacheReadInputTokens`, as Anthropic and
+ *     OpenAI count it; falls back to `"default"` when nothing matches.
+ *     Keys that aren't `">N"` or `"default"` are ignored. `>` is
+ *     strict — at exactly N, the default is used.
  *
  * Optional fields fall back to other prices when absent:
  *   - `thinkingPrice` → `outputPrice`
@@ -66,16 +68,17 @@ export function computeCost (spec, usage) {
   const cw1h = Math.min(cw, usage.cacheWrite1hInputTokens ?? 0)
   const cw5m = Math.max(0, cw - cw1h)
   const cr = usage.cacheReadInputTokens ?? 0
-  const ip = resolveTier(spec.inputPrice, i)
-  const op = resolveTier(spec.outputPrice, i)
+  const prompt = i + cw + cr
+  const ip = resolveTier(spec.inputPrice, prompt)
+  const op = resolveTier(spec.outputPrice, prompt)
   if (typeof ip !== 'number' || typeof op !== 'number') return 0
-  const tp = resolveTier(spec.thinkingPrice, i)
+  const tp = resolveTier(spec.thinkingPrice, prompt)
   const tpFinal = typeof tp === 'number' ? tp : op
-  const cwp = resolveTier(spec.cacheWritePrice, i)
+  const cwp = resolveTier(spec.cacheWritePrice, prompt)
   const cwpFinal = typeof cwp === 'number' ? cwp : ip
-  const cw1hp = resolveTier(spec.cacheWrite1hPrice, i)
+  const cw1hp = resolveTier(spec.cacheWrite1hPrice, prompt)
   const cw1hpFinal = typeof cw1hp === 'number' ? cw1hp : cwpFinal
-  const crp = resolveTier(spec.cacheReadPrice, i)
+  const crp = resolveTier(spec.cacheReadPrice, prompt)
   const crpFinal = typeof crp === 'number' ? crp : ip
   const total = (i * ip + cw5m * cwpFinal + cw1h * cw1hpFinal + cr * crpFinal + o * op + t * tpFinal) / 1_000_000
   return round(total)

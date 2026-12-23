@@ -136,7 +136,7 @@
               }
             }
           ],
-          "description": "USD per 1M input tokens. Object form is for tiered pricing \u2014 must include a 'default' key."
+          "description": "USD per 1M input tokens. Object form is for tiered pricing \u2014 must include a 'default' key. The tier is chosen from the whole prompt: uncached input, cache writes and cache reads together, for every provider unless its pricing page says otherwise. '>N' is strict: a higher rate billed from N tokens inclusive is written '>N-1'."
         },
         "outputPrice": {
           "oneOf": [
@@ -205,7 +205,7 @@
               }
             }
           ],
-          "description": "USD per 1M tokens written to provider-side prompt cache. Object form is tiered on input tokens."
+          "description": "USD per 1M tokens written to provider-side prompt cache. Object form is tiered on the whole prompt, as inputPrice is."
         },
         "cacheWrite1hPrice": {
           "oneOf": [
@@ -251,7 +251,7 @@
               }
             }
           ],
-          "description": "USD per 1M tokens served from provider-side prompt cache. Object form is tiered on input tokens."
+          "description": "USD per 1M tokens served from provider-side prompt cache. Object form is tiered on the whole prompt, as inputPrice is."
         },
         "contextTokenLimit": {
           "type": "integer",

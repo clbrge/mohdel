@@ -66,6 +66,14 @@ You can leave these out, but doing so disables features:
 
 Prices are **USD per 1M tokens**. So `"inputPrice": 3` means $3 per million input tokens.
 
+A price that changes with prompt length is an object: `{"default": 2, ">200000": 4}`. The call
+pays the rate under the highest `>N` its prompt exceeds, for every token of the call, output
+included. The prompt is the uncached input plus cache writes plus cache reads, for every
+provider. Anthropic, OpenAI, xAI and Meta all count it that way, and a new provider is assumed
+to count it that way unless its pricing page says otherwise. If one does, mohdel has no setting
+for it: report it rather than moving the threshold. `>` is strict, so a provider that bills the
+higher rate from N tokens inclusive ("≥ 200k", "reaches 200k") is written `">199999"`.
+
 ## Editing the catalog
 
 You have four ways in:

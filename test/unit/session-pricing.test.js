@@ -74,9 +74,66 @@ describe('computeCost', () => {
     })
   })
 
+  describe('tier chosen from the whole prompt', () => {
+    const haiku = {
+      inputPrice: { default: 0.1, '>100000': 0.5 },
+      outputPrice: { default: 0.5, '>100000': 2.5 },
+      cacheWritePrice: { default: 0.125, '>100000': 0.625 },
+      cacheWrite1hPrice: { default: 0.2, '>100000': 1 },
+      cacheReadPrice: { default: 0.01, '>100000': 0.05 }
+    }
+    const astra = {
+      inputPrice: { default: 8, '>272000': 16 },
+      cacheReadPrice: { default: 0.4, '>272000': 0.8 },
+      cacheWritePrice: { default: 10, '>272000': 20 },
+      outputPrice: { default: 40, '>272000': 60 }
+    }
+
+    test('cache reads push the prompt over the threshold', () => {
+      const cost = computeCost(haiku, { inputTokens: 30_000, cacheReadInputTokens: 90_000, outputTokens: 1000 })
+      expect(cost).toBeCloseTo(0.022, 10)
+    })
+
+    test('cache writes push the prompt over the threshold', () => {
+      const cost = computeCost(haiku, {
+        inputTokens: 30_000, cacheWriteInputTokens: 80_000, cacheWrite1hInputTokens: 20_000, outputTokens: 1000
+      })
+      expect(cost).toBeCloseTo(0.075, 10)
+    })
+
+    test('a prompt of exactly the threshold stays low, one more token goes high', () => {
+      const usage = { cacheWriteInputTokens: 30_000, cacheWrite1hInputTokens: 30_000, cacheReadInputTokens: 30_000 }
+      expect(computeCost(haiku, { ...usage, inputTokens: 40_000 })).toBeCloseTo(0.0103, 10)
+      expect(computeCost(haiku, { ...usage, inputTokens: 40_001 })).toBeCloseTo(0.0515005, 10)
+    })
+
+    test('output and thinking tokens are not part of the prompt', () => {
+      const cost = computeCost(haiku, { inputTokens: 100_000, outputTokens: 30_000, thinkingTokens: 20_000 })
+      expect(cost).toBeCloseTo(0.035, 10)
+    })
+
+    test('a Haiku 5.5 call that writes the cache', () => {
+      const cost = computeCost(haiku, { inputTokens: 49_023, cacheWriteInputTokens: 105_019, outputTokens: 4 })
+      expect(cost).toBeCloseTo(0.090158375, 10)
+    })
+
+    test('an OpenAI prompt over 272,000 with cache reads', () => {
+      const cost = computeCost(astra, { inputTokens: 72_001, cacheReadInputTokens: 200_000, outputTokens: 1000 })
+      expect(cost).toBeCloseTo(1.372016, 10)
+    })
+
+    test('flat prices are unchanged by cached tokens', () => {
+      const spec = { inputPrice: 5, outputPrice: 25, cacheWritePrice: 6.25, cacheReadPrice: 0.5 }
+      const cost = computeCost(spec, {
+        inputTokens: 30_000, cacheWriteInputTokens: 300_000, cacheReadInputTokens: 900_000, outputTokens: 1000
+      })
+      expect(cost).toBeCloseTo(2.5, 10)
+    })
+  })
+
   // Tiered pricing (OpenAI gpt-5.4, xAI grok-4-1-fast, etc.) expresses
   // prices as `{">THRESHOLD": rate, "default": rate}` where the active
-  // rate depends on the call's input-token count.
+  // rate depends on the prompt's token count.
   describe('tiered pricing', () => {
     test('below threshold uses default rate', () => {
       const spec = {

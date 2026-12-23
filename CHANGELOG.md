@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/).
 
+## [4.13.6] — Fix: tiered prices are chosen from the whole prompt
+
+### Fixed
+
+- `cost` chose the price tier from the uncached input tokens alone, so a long prompt that was
+  mostly cached was priced at the low tier, its output included. The tier is now chosen from
+  uncached input + cache writes + cache reads, which is how every provider with tiered prices
+  counts a prompt's length; each token category keeps its own price. A Haiku 5.5 call with
+  49,023 uncached tokens, 105,019 written to the cache and 4 output tokens was recorded at
+  $0.018032 and is now $0.090158, the price over 100,000 tokens. Affects every tiered row:
+  Claude Haiku 5.5 (over 100,000), the OpenAI GPT-6 models (over 272,000), xAI Grok 4.7 and Meta
+  Muse Ember 1.0 (200,000). Rows with flat prices are unchanged. Calls on a ChatGPT plan stay
+  at 0.
+
 ## [4.13.5] — Fix: OpenAI calls read the system prompt from the prompt cache
 
 ### Fixed

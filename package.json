@@ -171,7 +171,7 @@
     "mohdel-thin-gate-linux-x64-gnu": "4.13.5"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@cerebras/cerebras_cloud_sdk": "^1.92.0",
     "@clack/prompts": "^1.9.0",
     "@google/genai": "^3.12.0",
@@ -179,7 +179,7 @@
     "env-paths": "^4.0.0",
     "groq-sdk": "^1.6.0",
     "jose": "^6.3.1",
-    "openai": "^7.79.0",
+    "openai": "^7.82.1",
     "undici": "^7.30.5"
   },
   "lint-staged": {
@@ -187,7 +187,7 @@
   },
   "devDependencies": {
     "gpt-tokenizer": "^4.1.2",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "release-it": "^21.3.0",
     "standard": "^17.1.2",
     "typescript": "^7.1.2",

@@ -18,6 +18,12 @@ All notable changes to this project are documented here. Format follows
   Muse Ember 1.0 (200,000). Rows with flat prices are unchanged. Calls on a ChatGPT plan stay
   at 0.
 
+### Changed
+
+- `@anthropic-ai/sdk` `^1.23.0` → `^1.25.0`
+- `openai` `^7.79.0` → `^7.82.1`
+- `lint-staged` `^17.7.0` → `^17.7.1` (dev)
+
 ## [4.13.5] — Fix: OpenAI calls read the system prompt from the prompt cache
 
 ### Fixed
